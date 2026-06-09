@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎲 お金持ち双六</title>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kurenaido&family=Noto+Sans+JP:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0a0e1a;
+  --surface: #111827;
+  --surface2: #1f2937;
+  --gold: #fbbf24;
+  --gold2: #d97706;
+  --green: #34d399;
+  --red: #f87171;
+  --blue: #60a5fa;
+  --purple: #a78bfa;
+  --ivory: #f9f5e7;
+  --muted: #6b7280;
+  --border: rgba(251,191,36,0.2);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: 14px; }
+body {
+  background: var(--bg);
+  color: var(--ivory);
+  font-family: 'Noto Sans JP', sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background:
+    radial-gradient(ellipse at 20% 20%, rgba(251,191,36,0.04) 0%, transparent 50%),
+    radial-gradient(ellipse at 80% 80%, rgba(96,165,250,0.04) 0%, transparent 50%);
+  pointer-events: none; z-index: 0;
+}
+#app { position: relative; z-index: 1; }
+
+/* HEADER */
+header {
+  text-align: center;
+  padding: 18px 16px 10px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(251,191,36,0.03);
+}
+header h1 {
+  font-family: 'Zen Kurenaido', sans-serif;
+  font-size: clamp(1.6rem,4vw,2.8rem);
+  color: var(--gold);
+  text-shadow: 0 0 30px rgba(251,191,36,0.5);
+  letter-spacing: 0.15em;
+}
+header p { color: var(--muted); font-size: 0.8rem; margin-top: 2px; }
+
+/* LAYOUT */
+.layout {
+  display: grid;
+  grid-template-columns: 200px 1fr 200px;
+  gap: 12px;
+  padding: 12px;
+  max-width: 1280px;
+  margin: 0 auto;
+  align-items: start;
+}
+@media (max-width: 860px) {
+  .layout { grid-template-columns: 1fr; }
+  .left-panel { order: 2; }
+  .right-panel { order: 3; }
+  .center { order: 1; }
+}
+
+/* PANELS */
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px;
+}
+.panel-title {
+  font-family: 'Zen Kurenaido', sans-serif;
+  font-size: 0.95rem;
+  color: var(--gold);
+  letter-spacing: 0.12em;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+/* PLAYER CARDS */
+.player-card {
+  border-radius: 10px;
+  border: 1px solid rgba(255,255,255,0.06);
+  padding: 9px 10px;
+  margin-bottom: 7px;
+  transition: all 0.3s;
+  position: relative;
+}
+.player-card.active {
+  border-color: var(--gold);
+  background: rgba(251,191,36,0.07);
+  box-shadow: 0 0 16px rgba(251,191,36,0.15);
+}
+.player-card.active::after {
+  content: '▶';
+  position: absolute; right: 8px; top: 50%;
+  transform: translateY(-50%);
+  color: var(--gold); font-size: 0.7rem;
+  animation: blink 0.8s infinite;
+}
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.1} }
+
+.player-card.finished { opacity: 0.75; }
+
+.pc-top { display: flex; align-items: center; gap: 8px; }
+.pc-emoji {
+  width: 32px; height: 32px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.2rem; flex-shrink: 0;
+}
+.pc-name { font-weight: 700; font-size: 0.82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pc-pos { font-size: 0.68rem; color: var(--muted); }
+.pc-money {
+  margin-top: 6px;
+  font-size: 1rem;
+  font-weight: 900;
+  color: var(--gold);
+  letter-spacing: 0.02em;
+}
+.pc-money span { font-size: 0.7rem; font-weight: 400; color: var(--muted); }
+.pc-rank { font-size: 1.1rem; margin-left: auto; }
+
+/* money delta flash */
+.money-flash {
+  position: absolute; right: 8px; top: 4px;
+  font-size: 0.8rem; font-weight: 700;
+  animation: fadeUp 1.2s forwards;
+}
+@keyframes fadeUp {
+  0%   { opacity:1; transform: translateY(0); }
+  100% { opacity:0; transform: translateY(-24px); }
+}
+
+/* CENTER */
+.center { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+
+/* BOARD CONTAINER */
+#board-container {
+  width: 100%;
+  max-width: 720px;
+  background: linear-gradient(160deg, #0f1f0f 0%, #0a1020 40%, #1a0a20 100%);
+  border: 2px solid var(--border);
+  border-radius: 18px;
+  overflow: hidden;
+  position: relative;
+  box-shadow: 0 0 0 1px rgba(251,191,36,0.1), 0 0 40px rgba(0,0,0,0.5);
+}
+#board-svg { display: block; width: 100%; height: auto; }
+
+/* MESSAGE */
+#message-box {
+  width: 100%; max-width: 720px;
+  min-height: 52px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 16px;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  text-align: center;
+  transition: all 0.3s;
+}
+#message-box.ev-income  { border-color: var(--green);  background: rgba(52,211,153,0.08); color: var(--green); }
+#message-box.ev-expense { border-color: var(--red);    background: rgba(248,113,113,0.08); color: var(--red); }
+#message-box.ev-bonus   { border-color: var(--gold);   background: rgba(251,191,36,0.08); color: var(--gold); }
+#message-box.ev-penalty { border-color: var(--purple); background: rgba(167,139,250,0.08); color: var(--purple); }
+#message-box.ev-skip    { border-color: var(--purple); background: rgba(167,139,250,0.06); }
+#message-box.ev-goal    { border-color: var(--gold);   background: rgba(251,191,36,0.12); color: var(--gold); }
+
+/* DICE AREA */
+.dice-area {
+  display: flex; align-items: center; gap: 16px;
+  width: 100%; max-width: 720px;
+}
+#dice-face {
+  width: 70px; height: 70px;
+  background: var(--surface);
+  border: 2px solid var(--gold);
+  border-radius: 14px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 2.8rem;
+  box-shadow: 0 0 20px rgba(251,191,36,0.2);
+  flex-shrink: 0;
+  transition: all 0.15s;
+}
+#dice-face.rolling { animation: dRoll 0.55s; }
+@keyframes dRoll {
+  0%{transform:rotate(0) scale(1)} 25%{transform:rotate(-25deg) scale(1.1)}
+  50%{transform:rotate(20deg) scale(0.9)} 75%{transform:rotate(-10deg) scale(1.05)}
+  100%{transform:rotate(0) scale(1)}
+}
+.dice-info { flex: 1; }
+.turn-line { font-size: 0.82rem; color: var(--muted); margin-bottom: 6px; }
+.turn-line strong { color: var(--gold); }
+#roll-btn {
+  background: linear-gradient(135deg, var(--gold), var(--gold2));
+  color: #000; border: none; border-radius: 40px;
+  padding: 12px 32px;
+  font-family: 'Zen Kurenaido', sans-serif;
+  font-size: 1rem; letter-spacing: 0.1em; font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 18px rgba(251,191,36,0.3);
+  transition: all 0.2s;
+}
+#roll-btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 8px 28px rgba(251,191,36,0.45); }
+#roll-btn:disabled { opacity: 0.35; cursor: not-allowed; transform: none; }
+
+/* LOG */
+#log-list {
+  list-style: none;
+  max-height: 260px; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 3px;
+}
+#log-list::-webkit-scrollbar { width: 3px; }
+#log-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+#log-list li {
+  font-size: 0.72rem; color: var(--muted);
+  padding: 3px 7px; border-radius: 5px;
+  background: rgba(255,255,255,0.02); line-height: 1.4;
+}
+#log-list li:first-child { color: var(--ivory); background: rgba(251,191,36,0.06); }
+
+/* LEGEND */
+.leg { display: flex; flex-direction: column; gap: 5px; margin-bottom: 14px; }
+.leg-item { display: flex; align-items: center; gap: 7px; font-size: 0.7rem; color: var(--muted); }
+.leg-dot { width: 11px; height: 11px; border-radius: 3px; flex-shrink: 0; }
+
+/* MODALS */
+.overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.82);
+  backdrop-filter: blur(8px);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 200; padding: 20px;
+}
+.modal {
+  background: var(--surface);
+  border: 1px solid var(--gold);
+  border-radius: 22px;
+  padding: 30px;
+  max-width: 460px; width: 100%;
+  text-align: center;
+  box-shadow: 0 0 60px rgba(251,191,36,0.18);
+  animation: mIn 0.4s cubic-bezier(0.34,1.56,0.64,1);
+}
+@keyframes mIn { from{transform:scale(0.75);opacity:0} to{transform:scale(1);opacity:1} }
+.modal h2 {
+  font-family: 'Zen Kurenaido', sans-serif;
+  font-size: 1.8rem; color: var(--gold); margin-bottom: 12px;
+}
+.modal p { color: var(--muted); line-height: 1.7; margin-bottom: 16px; font-size: 0.88rem; }
+.modal-btn {
+  background: linear-gradient(135deg, var(--gold), var(--gold2));
+  color: #000; border: none; border-radius: 40px;
+  padding: 11px 34px;
+  font-family: 'Zen Kurenaido', sans-serif;
+  font-size: 1rem; font-weight: 700; cursor: pointer; margin: 5px;
+  transition: all 0.2s;
+}
+.modal-btn:hover { transform: scale(1.05); }
+
+/* Player name setup */
+.setup-grid { display: flex; flex-direction: column; gap: 8px; margin: 14px 0; text-align: left; }
+.setup-row { display: flex; align-items: center; gap: 8px; }
+.setup-row label { font-size: 1.2rem; }
+.setup-row input {
+  flex: 1; background: var(--surface2);
+  border: 1px solid var(--border); border-radius: 7px;
+  padding: 7px 10px; color: var(--ivory);
+  font-family: 'Noto Sans JP', sans-serif; font-size: 0.88rem; outline: none;
+}
+.setup-row input:focus { border-color: var(--gold); }
+
+/* Result */
+.res-list { list-style: none; margin: 12px 0; text-align: left; }
+.res-list li {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 12px; border-radius: 9px; margin-bottom: 5px;
+  background: rgba(255,255,255,0.04);
+}
+.res-rank { font-size: 1.3rem; width: 28px; }
+.res-em   { font-size: 1.2rem; }
+.res-name { flex: 1; font-weight: 700; font-size: 0.85rem; }
+.res-money{ font-size: 0.9rem; font-weight: 900; color: var(--gold); }
+
+/* confetti */
+#confetti { position: fixed; inset: 0; pointer-events: none; z-index: 199; }
+
+/* skip badge */
+.skip-badge {
+  display: inline-block;
+  background: rgba(167,139,250,0.15);
+  color: var(--purple); border: 1px solid var(--purple);
+  border-radius: 5px; padding: 1px 5px; font-size: 0.65rem;
+}
+</style>
+</head>
+<body>
+<canvas id="confetti"></canvas>
+<div id="app">
+  <header>
+    <h1>💰 お金持ち双六 🎲</h1>
+    <p>ゴール順にお金獲得 ＋ イベントマスでお金が増減！最後に一番お金を持っている人が優勝</p>
+  </header>
+
+  <div class="layout">
+    <!-- LEFT: players -->
+    <div class="panel left-panel">
+      <div class="panel-title">👥 プレイヤー</div>
+      <div id="players-list"></div>
+
+      <div class="panel-title" style="margin-top:12px">🏆 ゴール賞金</div>
+      <div style="font-size:0.72rem; color:var(--muted); line-height:1.8">
+        🥇 1位：¥3,000,000<br>
+        🥈 2位：¥2,000,000<br>
+        🥉 3位：¥1,000,000<br>
+        🎖 4位：¥500,000
+      </div>
+    </div>
+
+    <!-- CENTER: board + controls -->
+    <div class="center">
+      <div id="board-container">
+        <svg id="board-svg" viewBox="0 0 720 680" xmlns="http://www.w3.org/2000/svg"></svg>
+      </div>
+      <div id="message-box">サイコロを振ってゲームを開始！</div>
+      <div class="dice-area">
+        <div id="dice-face">🎲</div>
+        <div class="dice-info">
+          <div class="turn-line" id="turn-line">準備中…</div>
+          <button id="roll-btn" onclick="rollDice()">サイコロを振る</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: legend + log -->
+    <div class="panel right-panel">
+      <div class="panel-title">🗺 マスの種類</div>
+      <div class="leg">
+        <div class="leg-item"><div class="leg-dot" style="background:#22c55e"></div>スタート</div>
+        <div class="leg-item"><div class="leg-dot" style="background:#34d399"></div>💹 収入マス（+お金）</div>
+        <div class="leg-item"><div class="leg-dot" style="background:#f87171"></div>💸 支出マス（-お金）</div>
+        <div class="leg-item"><div class="leg-dot" style="background:#fbbf24"></div>🎁 ボーナスマス</div>
+        <div class="leg-item"><div class="leg-dot" style="background:#a78bfa"></div>🌀 ペナルティマス</div>
+        <div class="leg-item"><div class="leg-dot" style="background:#818cf8"></div>😴 休みマス</div>
+        <div class="leg-item"><div class="leg-dot" style="background:linear-gradient(#fbbf24,#f59e0b); border:1px solid #fbbf24"></div>🏆 ゴール</div>
+      </div>
+
+      <div class="panel-title">📋 ゲームログ</div>
+      <ul id="log-list"></ul>
+    </div>
+  </div>
+</div>
+
+<!-- Setup Modal -->
+<div class="overlay" id="setup-modal">
+  <div class="modal">
+    <h2>💰 お金持ち双六</h2>
+    <p>プレイヤー名を入力してください。<br>最後に一番お金を持っている人が優勝！</p>
+    <div class="setup-grid">
+      <div class="setup-row"><label>🔴</label><input id="n0" placeholder="プレイヤー1" maxlength="8"></div>
+      <div class="setup-row"><label>🔵</label><input id="n1" placeholder="プレイヤー2" maxlength="8"></div>
+      <div class="setup-row"><label>🟢</label><input id="n2" placeholder="プレイヤー3" maxlength="8"></div>
+      <div class="setup-row"><label>🟡</label><input id="n3" placeholder="プレイヤー4" maxlength="8"></div>
+    </div>
+    <button class="modal-btn" onclick="startGame()">スタート！</button>
+  </div>
+</div>
+
+<!-- Result Modal -->
+<div class="overlay" id="result-modal" style="display:none">
+  <div class="modal">
+    <h2>🏆 ゲーム終了！</h2>
+    <p id="result-comment"></p>
+    <ul class="res-list" id="result-list"></ul>
+    <button class="modal-btn" onclick="resetGame()">もう一度遊ぶ</button>
+  </div>
+</div>
+
+<script>
+// ============================================================
+//  BOARD LAYOUT  — winding path on 720×680 SVG
+//  40 cells total, laid out as a curvy S/Z snake
+// ============================================================
+
+const CELL_R = 30;   // cell circle radius
+const TOTAL  = 40;
+
+// Hand-crafted winding path (x, y) for 40 cells
+// Goes: bottom-left → right → curve up → left → curve up → right → top-right
+const RAW_PATH = (function(){
+  const pts = [];
+  const cols = 9;
+
+  // Row 0 (bottom, y=620): left→right  cells 0-8
+  for(let c=0;c<cols;c++) pts.push({ x: 60+c*70, y: 630 });
+  // curve connector going up on right side
+  pts.push({ x: 660, y: 550 }); // cell 9 — bend
+  // Row 1 (y=470): right→left  cells 10-18
+  for(let c=0;c<cols;c++) pts.push({ x: 660-c*70, y: 470 });
+  // curve connector going up on left side
+  pts.push({ x: 60, y: 390 }); // cell 19 — bend
+  // Row 2 (y=310): left→right  cells 20-28
+  for(let c=0;c<cols;c++) pts.push({ x: 60+c*70, y: 310 });
+  // curve connector going up on right side
+  pts.push({ x: 660, y: 230 }); // cell 29 — bend
+  // Row 3 (y=150): right→left  cells 30-38
+  for(let c=0;c<cols;c++) pts.push({ x: 660-c*70, y: 150 });
+  // GOAL at top center
+  pts.push({ x: 360, y: 60 });  // cell 39 = GOAL
+
+  return pts; // 40 points
+})();
+
+// ============================================================
+//  CELL EVENTS  (index = cell number 1-based display, 0=start)
+// ============================================================
+const EVT = {
+   3: { type:'income',  icon:'💼', label:'就職',     money:+200000, msg:'就職した！+¥200,000' },
+   5: { type:'expense', icon:'🎰', label:'賭け',     money:-150000, msg:'ギャンブルで負けた…-¥150,000' },
+   7: { type:'income',  icon:'📈', label:'株高騰',   money:+300000, msg:'株が高騰！+¥300,000' },
+   9: { type:'income',  icon:'🏠', label:'副業',     money:+100000, msg:'副業で稼いだ！+¥100,000' },
+  11: { type:'expense', icon:'🚗', label:'車修理',   money:-200000, msg:'車が壊れた！-¥200,000' },
+  13: { type:'bonus',   icon:'🎁', label:'宝くじ',   money:+500000, msg:'宝くじ当選！！+¥500,000' },
+  15: { type:'expense', icon:'🏥', label:'医療費',   money:-300000, msg:'病院代がかかった…-¥300,000' },
+  17: { type:'income',  icon:'💡', label:'発明',     money:+400000, msg:'発明が売れた！+¥400,000' },
+  19: { type:'skip',    icon:'😴', label:'休み',     money:0,       msg:'旅行中でお休み…1回休み' },
+  20: { type:'income',  icon:'🏆', label:'優勝賞金', money:+250000, msg:'大会で優勝！+¥250,000' },
+  22: { type:'expense', icon:'💸', label:'詐欺',     money:-400000, msg:'詐欺にあった！-¥400,000' },
+  24: { type:'bonus',   icon:'💎', label:'遺産相続', money:+600000, msg:'遺産を相続した！+¥600,000' },
+  26: { type:'expense', icon:'🌊', label:'水害',     money:-250000, msg:'水害で損害！-¥250,000' },
+  28: { type:'income',  icon:'🎤', label:'芸能デビュー', money:+350000, msg:'芸能界デビュー！+¥350,000' },
+  29: { type:'penalty', icon:'🌀', label:'全員から徴収', money:0, msg:'みんなから¥100,000ずつ徴収！', special:'rob' },
+  31: { type:'expense', icon:'🔥', label:'火事',     money:-500000, msg:'火事で全焼！-¥500,000' },
+  33: { type:'bonus',   icon:'🚀', label:'起業成功', money:+700000, msg:'スタートアップ上場！+¥700,000' },
+  35: { type:'expense', icon:'⚡', label:'落雷',     money:-200000, msg:'落雷で損害！-¥200,000' },
+  37: { type:'income',  icon:'🌸', label:'農業',     money:+300000, msg:'農作物が豊作！+¥300,000' },
+  38: { type:'penalty', icon:'😈', label:'泥棒',     money:0,       msg:'泥棒に入られた！半分盗まれた…', special:'half' },
+};
+
+const PRIZE = [3000000, 2000000, 1000000, 500000];
+const STARTING_MONEY = 1000000;
+
+const PCFG = [
+  { emoji:'🔴', color:'#ef4444', bg:'rgba(239,68,68,0.18)' },
+  { emoji:'🔵', color:'#3b82f6', bg:'rgba(59,130,246,0.18)' },
+  { emoji:'🟢', color:'#22c55e', bg:'rgba(34,197,94,0.18)' },
+  { emoji:'🟡', color:'#eab308', bg:'rgba(234,179,8,0.18)' },
+];
+const DICE_FACES = ['⚀','⚁','⚂','⚃','⚄','⚅'];
+
+let players = [], currentPlayer = 0, gameActive = false, rolling = false, goalCount = 0;
+
+// ============================================================
+//  SVG BOARD DRAW
+// ============================================================
+function buildBoard() {
+  const svg = document.getElementById('board-svg');
+  svg.innerHTML = '';
+
+  // Background grid dots (decorative)
+  for(let i=0;i<18;i++) for(let j=0;j<14;j++) {
+    const c = document.createElementNS('http://www.w3.org/2000/svg','circle');
+    c.setAttribute('cx', 20+i*40); c.setAttribute('cy', 20+j*48);
+    c.setAttribute('r','1'); c.setAttribute('fill','rgba(255,255,255,0.04)');
+    svg.appendChild(c);
+  }
+
+  // Draw connecting path lines first (under cells)
+  for(let i=0;i<RAW_PATH.length-1;i++) {
+    const a=RAW_PATH[i], b=RAW_PATH[i+1];
+    const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+    line.setAttribute('x1',a.x); line.setAttribute('y1',a.y);
+    line.setAttribute('x2',b.x); line.setAttribute('y2',b.y);
+    line.setAttribute('stroke','rgba(251,191,36,0.18)');
+    line.setAttribute('stroke-width','6');
+    line.setAttribute('stroke-linecap','round');
+    svg.appendChild(line);
+  }
+
+  // Draw cells
+  RAW_PATH.forEach((pt,i) => {
+    const ev = EVT[i];
+    const isStart = i === 0;
+    const isGoal  = i === TOTAL-1;
+
+    let fill, stroke, strokeW = 1.5;
+    if(isStart)       { fill='#14532d'; stroke='#4ade80'; strokeW=2; }
+    else if(isGoal)   { fill='#451a03'; stroke='#fbbf24'; strokeW=3; }
+    else if(!ev)      { fill='#1e293b'; stroke='rgba(255,255,255,0.1)'; }
+    else {
+      switch(ev.type) {
+        case 'income':  fill='#022c22'; stroke='#34d399'; break;
+        case 'expense': fill='#2d0909'; stroke='#f87171'; break;
+        case 'bonus':   fill='#2d1b00'; stroke='#fbbf24'; break;
+        case 'penalty': fill='#1e0a2e'; stroke='#a78bfa'; break;
+        case 'skip':    fill='#1a1030'; stroke='#818cf8'; break;
+        default:        fill='#1e293b'; stroke='rgba(255,255,255,0.1)';
+      }
+    }
+
+    // Glow for goal
+    if(isGoal) {
+      const filter = document.createElementNS('http://www.w3.org/2000/svg','filter');
+      filter.setAttribute('id','goal-glow');
+      filter.innerHTML = '<feGaussianBlur stdDeviation="4" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>';
+      svg.appendChild(filter);
+    }
+
+    // Cell group
+    const g = document.createElementNS('http://www.w3.org/2000/svg','g');
+    g.setAttribute('id', `cell-${i}`);
+    g.setAttribute('transform', `translate(${pt.x},${pt.y})`);
+    if(isGoal) g.setAttribute('filter','url(#goal-glow)');
+
+    // Circle
+    const circle = document.createElementNS('http://www.w3.org/2000/svg','circle');
+    circle.setAttribute('cx','0'); circle.setAttribute('cy','0');
+    circle.setAttribute('r', isGoal?34 : isStart?32 : CELL_R);
+    circle.setAttribute('fill', fill);
+    circle.setAttribute('stroke', stroke);
+    circle.setAttribute('stroke-width', strokeW);
+    g.appendChild(circle);
+
+    // Number
+    const num = document.createElementNS('http://www.w3.org/2000/svg','text');
+    num.setAttribute('x','0'); num.setAttribute('y', ev ? '-12' : '-6');
+    num.setAttribute('text-anchor','middle');
+    num.setAttribute('font-size', isGoal ? '11' : '10');
+    num.setAttribute('fill','rgba(255,255,255,0.5)');
+    num.setAttribute('font-family','Noto Sans JP, sans-serif');
+    num.textContent = isStart ? 'START' : isGoal ? 'GOAL' : String(i);
+    g.appendChild(num);
+
+    // Icon
+    if(ev || isStart || isGoal) {
+      const icon = document.createElementNS('http://www.w3.org/2000/svg','text');
+      icon.setAttribute('x','0'); icon.setAttribute('y','5');
+      icon.setAttribute('text-anchor','middle');
+      icon.setAttribute('font-size', isGoal ? '20' : '15');
+      icon.textContent = isGoal ? '🏆' : isStart ? '🏮' : ev.icon;
+      g.appendChild(icon);
+
+      if(ev && ev.label) {
+        const lbl = document.createElementNS('http://www.w3.org/2000/svg','text');
+        lbl.setAttribute('x','0'); lbl.setAttribute('y','20');
+        lbl.setAttribute('text-anchor','middle');
+        lbl.setAttribute('font-size','8');
+        lbl.setAttribute('fill','rgba(255,255,255,0.6)');
+        lbl.setAttribute('font-family','Noto Sans JP, sans-serif');
+        lbl.textContent = ev.label;
+        g.appendChild(lbl);
+      }
+    }
+
+    // Money indicator on event cells
+    if(ev && ev.money !== 0) {
+      const amt = document.createElementNS('http://www.w3.org/2000/svg','text');
+      amt.setAttribute('x','0'); amt.setAttribute('y','28');
+      amt.setAttribute('text-anchor','middle');
+      amt.setAttribute('font-size','8');
+      amt.setAttribute('fill', ev.money > 0 ? '#34d399' : '#f87171');
+      amt.setAttribute('font-family','Noto Sans JP, sans-serif');
+      amt.textContent = (ev.money>0?'+':'') + (ev.money/10000) + '万';
+      g.appendChild(amt);
+    }
+
+    // Pieces layer group
+    const pieces = document.createElementNS('http://www.w3.org/2000/svg','g');
+    pieces.setAttribute('id',`pieces-${i}`);
+    g.appendChild(pieces);
+
+    svg.appendChild(g);
+  });
+}
+
+// Place player pieces on SVG
+function placePieces() {
+  // Clear all
+  for(let i=0;i<TOTAL;i++) {
+    const pg = document.getElementById(`pieces-${i}`);
+    if(pg) pg.innerHTML = '';
+  }
+  // Draw each player
+  players.forEach((p,idx) => {
+    if(p.pos < 0) return;
+    const pg = document.getElementById(`pieces-${p.pos}`);
+    if(!pg) return;
+    const total = players.filter(pl=>pl.pos===p.pos).length;
+    const myIdx = players.filter(pl=>pl.pos===p.pos).indexOf(p);
+    const offsets = [[-8,-8],[8,-8],[-8,8],[8,8]];
+    const off = offsets[myIdx] || [0,0];
+
+    const circle = document.createElementNS('http://www.w3.org/2000/svg','circle');
+    circle.setAttribute('cx', off[0]); circle.setAttribute('cy', off[1]);
+    circle.setAttribute('r','9');
+    circle.setAttribute('fill', p.bg);
+    circle.setAttribute('stroke', p.color);
+    circle.setAttribute('stroke-width','2');
+
+    const txt = document.createElementNS('http://www.w3.org/2000/svg','text');
+    txt.setAttribute('x', off[0]); txt.setAttribute('y', off[1]+4);
+    txt.setAttribute('text-anchor','middle');
+    txt.setAttribute('font-size','9');
+    txt.textContent = p.emoji;
+
+    pg.appendChild(circle);
+    pg.appendChild(txt);
+  });
+}
+
+// ============================================================
+//  GAME INIT
+// ============================================================
+function startGame() {
+  const def = ['プレイヤー1','プレイヤー2','プレイヤー3','プレイヤー4'];
+  players = PCFG.map((c,i)=>({
+    ...c,
+    name: document.getElementById(`n${i}`).value.trim() || def[i],
+    pos: 0, money: STARTING_MONEY, skipTurns: 0, finished: false, rank: null,
+  }));
+  currentPlayer = 0; gameActive = true; rolling = false; goalCount = 0;
+  document.getElementById('setup-modal').style.display = 'none';
+  buildBoard();
+  placePieces();
+  renderPlayers();
+  updateTurn();
+  setMsg('ゲームスタート！🏮 最後にお金が多い人が優勝！');
+  addLog('🎮 ゲーム開始！初期所持金 ¥1,000,000');
+}
+function resetGame() {
+  document.getElementById('result-modal').style.display = 'none';
+  document.getElementById('setup-modal').style.display = 'flex';
+  gameActive = false;
+}
+
+// ============================================================
+//  RENDER
+// ============================================================
+function renderPlayers() {
+  const list = document.getElementById('players-list');
+  list.innerHTML = '';
+  // Sort copy by money for display rank hint but render original order
+  players.forEach((p,i) => {
+    const isActive = i === currentPlayer && !p.finished;
+    const card = document.createElement('div');
+    card.className = `player-card${isActive?' active':''}${p.finished?' finished':''}`;
+    card.style.borderColor = isActive ? p.color : '';
+    card.style.boxShadow   = isActive ? `0 0 14px ${p.color}30` : '';
+    const medals = ['🥇','🥈','🥉','🎖️'];
+    const rankBadge = p.rank ? `<span class="pc-rank">${medals[p.rank-1]||p.rank+'位'}</span>` : '';
+    const skipBadge = !p.rank && p.skipTurns > 0 ? `<span class="skip-badge">休み</span>` : '';
+    card.innerHTML = `
+      <div class="pc-top">
+        <div class="pc-emoji" style="background:${p.bg};color:${p.color}">${p.emoji}</div>
+        <div style="flex:1;min-width:0">
+          <div class="pc-name">${p.name} ${skipBadge}</div>
+          <div class="pc-pos">${p.finished?'ゴール完走！': p.pos===0?'スタート':p.pos+'マス目'}</div>
+        </div>
+        ${rankBadge}
+      </div>
+      <div class="pc-money">¥${p.money.toLocaleString()} <span>所持金</span></div>
+    `;
+    list.appendChild(card);
+  });
+}
+
+function updateTurn() {
+  const p = players[currentPlayer];
+  if(!p) return;
+  const el = document.getElementById('turn-line');
+  el.innerHTML = `${p.emoji} <strong>${p.name}</strong> の番${p.skipTurns>0?' <span class="skip-badge">休み</span>':''}`;
+}
+
+function setMsg(txt, ev='') {
+  const b = document.getElementById('message-box');
+  b.textContent = txt; b.className = ev ? `ev-${ev}` : '';
+}
+
+function addLog(txt) {
+  const l = document.getElementById('log-list');
+  const li = document.createElement('li');
+  li.textContent = txt;
+  l.insertBefore(li, l.firstChild);
+  while(l.children.length > 40) l.removeChild(l.lastChild);
+}
+
+function showMoneyFlash(playerIdx, amount) {
+  const cards = document.querySelectorAll('.player-card');
+  if(!cards[playerIdx]) return;
+  const span = document.createElement('span');
+  span.className = 'money-flash';
+  span.style.color = amount >= 0 ? '#34d399' : '#f87171';
+  span.textContent = (amount>=0?'+':'') + '¥' + Math.abs(amount).toLocaleString();
+  cards[playerIdx].appendChild(span);
+  setTimeout(()=> span.remove(), 1300);
+}
+
+// ============================================================
+//  DICE + MOVE
+// ============================================================
+async function rollDice() {
+  if(!gameActive || rolling) return;
+  const p = players[currentPlayer];
+
+  if(p.skipTurns > 0) {
+    p.skipTurns--;
+    addLog(`😴 ${p.emoji} ${p.name} 休み（残${p.skipTurns}）`);
+    setMsg(`${p.name} は休み中…次へ`, 'skip');
+    await sleep(1000);
+    nextPlayer(); return;
+  }
+
+  rolling = true;
+  document.getElementById('roll-btn').disabled = true;
+
+  const diceEl = document.getElementById('dice-face');
+  diceEl.classList.add('rolling');
+  for(let i=0;i<10;i++) {
+    diceEl.textContent = DICE_FACES[Math.floor(Math.random()*6)];
+    await sleep(55);
+  }
+  const roll = Math.floor(Math.random()*6)+1;
+  diceEl.textContent = DICE_FACES[roll-1];
+  diceEl.classList.remove('rolling');
+  await sleep(280);
+
+  await movePlayer(currentPlayer, roll);
+  rolling = false;
+}
+
+async function movePlayer(idx, steps) {
+  const p = players[idx];
+  addLog(`🎲 ${p.emoji} ${p.name} → ${steps}の目`);
+
+  const target = Math.min(p.pos + steps, TOTAL-1);
+  // animate step by step
+  for(let s = p.pos+1; s <= target; s++) {
+    p.pos = s;
+    placePieces();
+    renderPlayers();
+    await sleep(160);
+  }
+
+  // Check GOAL
+  if(p.pos >= TOTAL-1) {
+    p.pos = TOTAL-1;
+    p.finished = true;
+    goalCount++;
+    p.rank = goalCount;
+    const prize = PRIZE[goalCount-1] || 0;
+    p.money += prize;
+    showMoneyFlash(idx, prize);
+    renderPlayers();
+    const medals=['🥇','🥈','🥉','🎖️'];
+    setMsg(`${medals[goalCount-1]||''} ${p.name} ゴール！+¥${prize.toLocaleString()} 獲得！`, 'goal');
+    addLog(`🏆 ${p.name} が${goalCount}位でゴール！+¥${prize.toLocaleString()}`);
+    if(goalCount===1) spawnConfetti();
+    placePieces();
+    await sleep(1600);
+
+    const remaining = players.filter(pl=>!pl.finished);
+    if(remaining.length === 0 || goalCount >= 3) {
+      await sleep(400);
+      // Give last place prize to any remaining
+      players.forEach(pl=>{
+        if(!pl.finished){
+          pl.finished=true; pl.rank=4;
+          pl.money += PRIZE[3];
+        }
+      });
+      renderPlayers();
+      showResults(); return;
+    }
+    nextPlayer(); return;
+  }
+
+  // Check event
+  const ev = EVT[p.pos];
+  if(ev) await applyEvent(idx, ev);
+  else {
+    setMsg(`${p.emoji} ${p.name} が ${p.pos} マス目へ！`);
+    await sleep(500);
+  }
+
+  if(!p.finished) nextPlayer();
+}
+
+async function applyEvent(idx, ev) {
+  const p = players[idx];
+
+  if(ev.special === 'rob') {
+    // Take 100k from everyone else
+    let total = 0;
+    players.forEach((pl,i)=>{ if(i!==idx && !pl.finished){ pl.money-=100000; total+=100000; showMoneyFlash(i,-100000); }});
+    p.money += total;
+    showMoneyFlash(idx, total);
+    setMsg(`${ev.msg} (計+¥${total.toLocaleString()})`, 'penalty');
+    addLog(`🌀 ${p.emoji} ${p.name}: 他全員から¥100,000徴収 +¥${total.toLocaleString()}`);
+    renderPlayers();
+    await sleep(1400);
+    return;
+  }
+
+  if(ev.special === 'half') {
+    const lost = Math.floor(p.money / 2);
+    p.money -= lost;
+    showMoneyFlash(idx, -lost);
+    setMsg(`${ev.msg} (-¥${lost.toLocaleString()})`, 'penalty');
+    addLog(`😈 ${p.emoji} ${p.name}: 所持金半減 -¥${lost.toLocaleString()}`);
+    renderPlayers();
+    await sleep(1400);
+    return;
+  }
+
+  if(ev.type === 'skip') {
+    p.skipTurns = 1;
+    setMsg(ev.msg, 'skip');
+    addLog(`😴 ${p.emoji} ${p.name}: ${ev.msg}`);
+    renderPlayers();
+    await sleep(1200);
+    return;
+  }
+
+  // Money event
+  p.money += ev.money;
+  if(p.money < 0) p.money = 0;
+  const evClass = ev.money > 0 ? (ev.type==='bonus'?'bonus':'income') : 'expense';
+  setMsg(`${ev.icon} ${ev.msg}`, evClass);
+  addLog(`${ev.icon} ${p.emoji} ${p.name}: ${ev.msg}`);
+  showMoneyFlash(idx, ev.money);
+  renderPlayers();
+  await sleep(1300);
+}
+
+function nextPlayer() {
+  let next = (currentPlayer+1)%4;
+  let tries = 0;
+  while(players[next].finished && tries<4){ next=(next+1)%4; tries++; }
+  if(tries>=4){ showResults(); return; }
+  currentPlayer = next;
+  const p = players[currentPlayer];
+  document.getElementById('roll-btn').disabled = false;
+  renderPlayers();
+  updateTurn();
+  if(p.skipTurns > 0)
+    setMsg(`${p.emoji} ${p.name} は休み中…スキップします`, 'skip');
+  else
+    setMsg(`${p.emoji} ${p.name} の番！サイコロを振ってください`);
+}
+
+function showResults() {
+  gameActive = false;
+  document.getElementById('roll-btn').disabled = true;
+
+  const sorted = [...players].sort((a,b)=>b.money-a.money);
+  const medals = ['🥇','🥈','🥉','🎖️'];
+
+  document.getElementById('result-comment').textContent =
+    `${sorted[0].emoji} ${sorted[0].name} が ¥${sorted[0].money.toLocaleString()} で優勝！`;
+
+  const list = document.getElementById('result-list');
+  list.innerHTML = '';
+  sorted.forEach((p,i)=>{
+    const li = document.createElement('li');
+    li.style.background = p.bg;
+    li.style.border = `1px solid ${p.color}40`;
+    li.innerHTML = `
+      <span class="res-rank">${medals[i]}</span>
+      <span class="res-em">${p.emoji}</span>
+      <span class="res-name">${p.name}</span>
+      <span class="res-money">¥${p.money.toLocaleString()}</span>
+    `;
+    list.appendChild(li);
+  });
+
+  spawnConfetti();
+  setTimeout(()=>{ document.getElementById('result-modal').style.display='flex'; }, 700);
+}
+
+// ============================================================
+//  CONFETTI
+// ============================================================
+function spawnConfetti() {
+  const canvas = document.getElementById('confetti');
+  const ctx = canvas.getContext('2d');
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  const pieces = Array.from({length:140},()=>({
+    x: Math.random()*canvas.width,
+    y: -10-Math.random()*200,
+    vx: (Math.random()-0.5)*5,
+    vy: 2+Math.random()*4,
+    color: ['#fbbf24','#ef4444','#34d399','#60a5fa','#a78bfa','#f472b6'][Math.floor(Math.random()*6)],
+    w: 6+Math.random()*8, h: 4+Math.random()*6,
+    angle: Math.random()*360, spin: (Math.random()-0.5)*8,
+  }));
+  let f=0;
+  function draw(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    pieces.forEach(p=>{
+      p.x+=p.vx; p.y+=p.vy; p.angle+=p.spin; p.vy+=0.06;
+      ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.angle*Math.PI/180);
+      ctx.fillStyle=p.color; ctx.fillRect(-p.w/2,-p.h/2,p.w,p.h);
+      ctx.restore();
+    });
+    if(++f<200) requestAnimationFrame(draw);
+    else ctx.clearRect(0,0,canvas.width,canvas.height);
+  }
+  draw();
+}
+
+// ============================================================
+const sleep = ms => new Promise(r=>setTimeout(r,ms));
+document.addEventListener('keydown', e=>{
+  if((e.code==='Space'||e.code==='Enter')&&gameActive&&!rolling){ e.preventDefault(); rollDice(); }
+});
+</script>
+</body>
+</html>
